@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ocean-50: #e0f0ff;
+  --color-ocean-100: #b3d7ff;
+  --color-ocean-200: #80bfff;
+  --color-ocean-300: #4da6ff;
+  --color-ocean-400: #1a8cff;
+  --color-ocean-500: #0066cc;
+  --color-ocean-600: #00509e;
+  --color-ocean-700: #003d80;
+  --color-ocean-800: #002d66;
+  --color-ocean-900: #001f4d;
+
+  --font-sans: "IBM Plex Sans Thai", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --surface-canvas: #e0f0ff;
+  --surface-card: #ffffff;
+  --surface-subtle: #eef6ff;
+  --border-soft: #b3d7ff;
+  --border-strong: #80bfff;
+  --ink-primary: #001f4d;
+  --ink-secondary: #003d80;
+  --ink-muted: #00509e;
+  --accent-primary: #0066cc;
+  --accent-bright: #1a8cff;
+}
+
+@media (pointer: fine) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--surface-canvas);
+  color: var(--ink-primary);
+  caret-color: #0066cc;
+}
+
+::selection {
+  background-color: #b3d7ff;
+  color: #001f4d;
+}
+
+button,
+a,
+select,
+input,
+textarea {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(26, 140, 255, 0.18);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.heading-balance {
+  text-wrap: balance;
+}
+
+/* Custom subtle blue scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #e0f0ff;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #80bfff;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4da6ff;
+}
+
+@keyframes pulse-dot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.animate-live-dot {
+  animation: pulse-dot 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-live-dot {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
