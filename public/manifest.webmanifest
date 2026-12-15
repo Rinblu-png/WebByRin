@@ -1,0 +1,52 @@
+{
+  "name": "WebByRin — ศูนย์รวมเว็บแอปส่วนตัว",
+  "short_name": "WebByRin",
+  "description": "ศูนย์รวมเว็บแอปส่วนตัว ลงเวลาทำงาน ตารางงานปฏิทินไทย และบันทึกรายรับ-รายจ่าย",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#e0f0ff",
+  "theme_color": "#001f4d",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "ลงเวลาทำงาน",
+      "short_name": "ลงเวลา",
+      "url": "/time?tab=clock",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "ตารางงานรายเดือน",
+      "short_name": "ตารางงาน",
+      "url": "/calendar",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "บันทึกรายรับ-รายจ่าย",
+      "short_name": "รายรับ-รายจ่าย",
+      "url": "/finance",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

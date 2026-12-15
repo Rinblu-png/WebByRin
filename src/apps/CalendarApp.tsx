@@ -1,16 +1,10 @@
-import { useCallback } from 'react';
-import {
-  ArrowLeft,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Database,
-  Sparkles,
-} from 'lucide-react';
+import { useCallback, useMemo } from 'react';
+import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { CalendarDayCell } from '../components/calendar/CalendarDayCell';
 import { DayDetailPanel } from '../components/calendar/DayDetailPanel';
+import { HubNavbar } from '../components/hub/HubNavbar';
 import { CalendarProvider, useCalendar } from '../context/CalendarContext';
-import { AppLink } from '../context/RouterContext';
+import { formatThaiWeekdayDate, toLocalDateKey } from '../lib/payroll';
 import { formatThaiMonthYear } from '../lib/thaiHolidays';
 
 const WEEKDAY_HEADERS: ReadonlyArray<{ short: string; full: string; isWeekend: boolean }> = [
@@ -36,6 +30,7 @@ function CalendarWorkspace() {
   );
 
   const monthTitle = formatThaiMonthYear(state.year, state.month);
+  const todayLabel = useMemo(() => formatThaiWeekdayDate(toLocalDateKey(new Date())), []);
 
   return (
     <div className="min-h-dvh bg-[#e0f0ff] text-[#001f4d] flex flex-col">
@@ -46,61 +41,8 @@ function CalendarWorkspace() {
         ข้ามไปยังเนื้อหาหลัก
       </a>
 
-      {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-[#001f4d] text-white border-b border-[#003d80]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AppLink
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 -ml-2 text-xs font-medium text-[#b3d7ff] hover:bg-[#002d66] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff]"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">หน้าหลัก</span>
-            </AppLink>
-
-            <span className="h-5 w-px bg-[#003d80]" aria-hidden="true" />
-
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0066cc] text-white">
-                <CalendarDays className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm sm:text-base font-bold leading-tight truncate">
-                  ตารางงานรายเดือน
-                </div>
-                <p className="text-[11px] text-[#80bfff] truncate">
-                  ปฏิทินไทย &amp; บันทึกงาน
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={actions.toggleShowFestivals}
-              aria-pressed={state.showFestivals}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff] ${
-                state.showFestivals
-                  ? 'bg-[#0066cc] border-[#4da6ff] text-white'
-                  : 'bg-[#002d66] border-[#003d80] text-[#b3d7ff] hover:text-white'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span>{state.showFestivals ? 'แสดงเทศกาลอยู่' : 'ซ่อนเทศกาล'}</span>
-            </button>
-
-            <AppLink
-              href="/settings"
-              aria-label="ตั้งค่าระบบและฐานข้อมูล"
-              title="ตั้งค่าระบบ & ฐานข้อมูล"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#002d66] hover:bg-[#003d80] text-[#b3d7ff] hover:text-white border border-[#003d80] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff]"
-            >
-              <Database className="h-4 w-4" aria-hidden="true" />
-            </AppLink>
-          </div>
-        </div>
-      </header>
+      {/* Unified WebByRin Top Navbar */}
+      <HubNavbar todayLabel={todayLabel} />
 
       {/* Main Content */}
       <main id="main-content" className="flex-1 px-3 py-5 sm:px-6 lg:px-8 lg:py-6">
@@ -152,6 +94,19 @@ function CalendarWorkspace() {
                 <span>วันหยุด &amp; เทศกาล</span>
                 <strong>{meta.monthHolidays.length}</strong>
               </span>
+              <button
+                type="button"
+                onClick={actions.toggleShowFestivals}
+                aria-pressed={state.showFestivals}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066cc] ${
+                  state.showFestivals
+                    ? 'bg-[#0066cc] border-[#0066cc] text-white'
+                    : 'bg-white border-[#b3d7ff] text-[#003d80] hover:bg-[#eef6ff]'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>{state.showFestivals ? 'แสดงเทศกาลอยู่' : 'ซ่อนเทศกาล'}</span>
+              </button>
             </div>
           </div>
 

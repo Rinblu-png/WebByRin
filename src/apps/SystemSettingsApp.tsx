@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertCircle,
-  ArrowLeft,
   CheckCircle2,
   Cloud,
   CloudDownload,
@@ -19,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { AppLink } from '../context/RouterContext';
+import { HubNavbar } from '../components/hub/HubNavbar';
 import {
   applyFullBackupPayload,
   formatBytes,
@@ -30,7 +29,7 @@ import {
   triggerJsonBackupDownload,
   type StorageModuleStats,
 } from '../lib/backup';
-import { formatThaiTime } from '../lib/payroll';
+import { formatThaiTime, formatThaiWeekdayDate, toLocalDateKey } from '../lib/payroll';
 import {
   loadSheetsConfig,
   pullAllAppsFromGoogleSheets,
@@ -128,6 +127,7 @@ export function SystemSettingsApp() {
 
   const totalRecords = stats.reduce((sum, item) => sum + item.count, 0);
   const totalBytes = stats.reduce((sum, item) => sum + item.bytes, 0);
+  const todayLabel = useMemo(() => formatThaiWeekdayDate(toLocalDateKey(new Date())), []);
 
   const handleExportJson = () => {
     const filename = triggerJsonBackupDownload();
@@ -259,51 +259,24 @@ export function SystemSettingsApp() {
         ข้ามไปยังเนื้อหาหลัก
       </a>
 
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#001f4d] text-white border-b border-[#003d80]">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AppLink
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 -ml-2 text-xs font-medium text-[#b3d7ff] hover:bg-[#002d66] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff]"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">หน้าหลัก</span>
-            </AppLink>
-
-            <span className="h-5 w-px bg-[#003d80]" aria-hidden="true" />
-
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0066cc] text-white">
-                <Database className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm sm:text-base font-bold leading-tight truncate">
-                  ตั้งค่าระบบ &amp; ฐานข้อมูล
-                </div>
-                <p className="text-[11px] text-[#80bfff] truncate">
-                  ศูนย์จัดการข้อมูลกลางของ <span translate="no">WebByRin</span>
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <span className="hidden sm:inline-flex items-center rounded-full bg-[#002d66] border border-[#003d80] px-3 py-1 text-xs font-medium text-[#b3d7ff] tabular-nums">
-            รวม {totalRecords} รายการ · {formatBytes(totalBytes)}
-          </span>
-        </div>
-      </header>
+      {/* Unified WebByRin Top Navbar */}
+      <HubNavbar todayLabel={todayLabel} />
 
       {/* Main Content */}
       <main id="main-content" className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <div className="mx-auto max-w-5xl space-y-6">
-          <div>
-            <h1 className="heading-balance text-2xl sm:text-3xl font-bold tracking-tight text-[#001f4d]">
-              ตั้งค่าระบบ &amp; ฐานข้อมูล
-            </h1>
-            <p className="mt-1.5 text-sm text-[#003d80]">
-              ตรวจสอบพื้นที่จัดเก็บ สำรองและกู้คืนข้อมูลทั้ง 3 แอป ตั้งค่า Google Sheets หรือจัดการข้อมูลในเครื่อง
-            </p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1 className="heading-balance text-2xl sm:text-3xl font-bold tracking-tight text-[#001f4d]">
+                ตั้งค่าระบบ &amp; ฐานข้อมูล
+              </h1>
+              <p className="mt-1.5 text-sm text-[#003d80]">
+                ตรวจสอบพื้นที่จัดเก็บ สำรองและกู้คืนข้อมูลทั้ง 3 แอป ตั้งค่า Google Sheets หรือจัดการข้อมูลในเครื่อง
+              </p>
+            </div>
+            <span className="inline-flex self-start sm:self-auto items-center rounded-full bg-white border border-[#b3d7ff] px-3 py-1 text-xs font-semibold text-[#003d80] tabular-nums">
+              รวม {totalRecords} รายการ · {formatBytes(totalBytes)}
+            </span>
           </div>
 
           {/* 1. Local Storage Overview */}

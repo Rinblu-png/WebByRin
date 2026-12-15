@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { ArrowLeft, Compass } from 'lucide-react';
 import { HubPage } from './components/hub/HubPage';
+import { PwaProvider } from './context/PwaContext';
 import { AppLink, RouterProvider, useRouter } from './context/RouterContext';
 
 const loadTimePayrollApp = () => import('./apps/TimePayrollApp');
@@ -143,9 +144,11 @@ function AppRoutes() {
 
 export function App() {
   return (
-    <RouterProvider>
-      <AppRoutes />
-    </RouterProvider>
+    <PwaProvider>
+      <RouterProvider>
+        <AppRoutes />
+      </RouterProvider>
+    </PwaProvider>
   );
 }
 

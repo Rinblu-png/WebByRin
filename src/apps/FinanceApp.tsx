@@ -1,28 +1,31 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDownLeft,
-  ArrowLeft,
   ArrowUpRight,
   Check,
   ChevronLeft,
   ChevronRight,
   Clock,
   Copy,
-  Database,
   FileSpreadsheet,
   FileText,
   Plus,
   Search,
   Trash2,
-  Wallet,
 } from 'lucide-react';
+import { HubNavbar } from '../components/hub/HubNavbar';
 import { FinanceProvider, useFinance } from '../context/FinanceContext';
 import { AppLink } from '../context/RouterContext';
 import {
   formatMonthlyReportText,
   triggerMonthlyFinanceExcelDownload,
 } from '../lib/finance';
-import { formatCurrency, formatThaiDate, formatThaiWeekdayDate } from '../lib/payroll';
+import {
+  formatCurrency,
+  formatThaiDate,
+  formatThaiWeekdayDate,
+  toLocalDateKey,
+} from '../lib/payroll';
 import { formatThaiMonthYear, parseMonthKey } from '../lib/thaiHolidays';
 import {
   CATEGORY_MAP,
@@ -54,6 +57,7 @@ function FinanceWorkspace() {
   const [exportingMonthExcel, setExportingMonthExcel] = useState(false);
 
   const monthTitle = formatThaiMonthYear(state.year, state.month);
+  const todayLabel = useMemo(() => formatThaiWeekdayDate(toLocalDateKey(new Date())), []);
   const activeCategories = txType === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
 
   const handleSwitchType = (nextType: TransactionType) => {
@@ -148,51 +152,8 @@ function FinanceWorkspace() {
         ข้ามไปยังเนื้อหาหลัก
       </a>
 
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#001f4d] text-white border-b border-[#003d80]">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <AppLink
-              href="/"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 -ml-2 text-xs font-medium text-[#b3d7ff] hover:bg-[#002d66] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff]"
-            >
-              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">หน้าหลัก</span>
-            </AppLink>
-
-            <span className="h-5 w-px bg-[#003d80]" aria-hidden="true" />
-
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0066cc] text-white">
-                <Wallet className="h-4 w-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-sm sm:text-base font-bold leading-tight truncate">
-                  บันทึกรายรับ-รายจ่าย
-                </div>
-                <p className="text-[11px] text-[#80bfff] truncate">
-                  สรุปการเงินรายเดือนส่วนตัว
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden sm:inline-flex items-center rounded-full bg-[#002d66] border border-[#003d80] px-3 py-1 text-xs font-medium text-[#b3d7ff] tabular-nums">
-              {summary.transactionCount} รายการในเดือนนี้
-            </span>
-            <AppLink
-              href="/settings"
-              aria-label="ตั้งค่าระบบและฐานข้อมูล"
-              title="ตั้งค่าระบบ & ฐานข้อมูล"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#002d66] hover:bg-[#003d80] border border-[#003d80] px-3 py-1.5 text-xs font-medium text-[#b3d7ff] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff]"
-            >
-              <Database className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">ฐานข้อมูล</span>
-            </AppLink>
-          </div>
-        </div>
-      </header>
+      {/* Unified WebByRin Top Navbar */}
+      <HubNavbar todayLabel={todayLabel} />
 
       {/* Main Content */}
       <main id="main-content" className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
@@ -227,9 +188,13 @@ function FinanceWorkspace() {
               </div>
 
               <h1 className="heading-balance text-xl sm:text-2xl font-bold tracking-tight text-[#001f4d]">
-                {monthTitle}
+                บันทึกรายรับ-รายจ่าย · {monthTitle}
               </h1>
             </div>
+
+            <span className="inline-flex self-start sm:self-auto items-center rounded-full bg-white border border-[#b3d7ff] px-3 py-1 text-xs font-semibold text-[#003d80] tabular-nums">
+              {summary.transactionCount} รายการในเดือนนี้
+            </span>
           </div>
 
           {/* 12-Col Asymmetric Workspace */}
