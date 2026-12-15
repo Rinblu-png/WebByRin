@@ -135,13 +135,38 @@ function parseSettingsKv(kv: Record<string, unknown> | undefined): PayrollSettin
   return settings;
 }
 
+export function normalizeSheetDateKey(val: unknown): string {
+  if (!val) return '';
+  const str = String(val).trim();
+  if (!str) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return toLocalDateKey(parsed);
+}
+
+export function normalizeSheetTimeHHMM(val: unknown): string | undefined {
+  if (!val) return undefined;
+  const str = String(val).trim();
+  if (!str) return undefined;
+  if (/^\d{2}:\d{2}$/.test(str)) return str;
+  const match = /\b(\d{2}:\d{2}):\d{2}\b/.exec(str);
+  if (match) return match[1];
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  const hh = String(parsed.getHours()).padStart(2, '0');
+  const mm = String(parsed.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
 function parseCalendarEntries(raw: unknown): CalendarEntry[] {
   if (!Array.isArray(raw)) return [];
   const entries: CalendarEntry[] = [];
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const row = item as Partial<CalendarEntry>;
-    if (!row.date || !row.text) continue;
+    const dateKey = normalizeSheetDateKey(row.date);
+    if (!dateKey || !row.text) continue;
     const cat =
       typeof row.category === 'string' && VALID_CAL_CATEGORIES.has(row.category)
         ? (row.category as CalendarEntryCategory)
@@ -151,8 +176,8 @@ function parseCalendarEntries(raw: unknown): CalendarEntry[] {
         row.id && String(row.id).trim()
           ? String(row.id).trim()
           : `cal-gs-${Date.now()}-${entries.length}`,
-      date: String(row.date).trim(),
-      time: row.time ? String(row.time).trim() : undefined,
+      date: dateKey,
+      time: normalizeSheetTimeHHMM(row.time),
       category: cat,
       text: String(row.text).trim(),
       done: Boolean(row.done),
@@ -170,7 +195,8 @@ function parseFinanceTransactions(raw: unknown): FinanceTransaction[] {
     const row = item as Partial<FinanceTransaction>;
     const type = row.type === 'income' || row.type === 'expense' ? row.type : null;
     const amount = Number(row.amount);
-    if (!type || !row.date || !Number.isFinite(amount) || amount <= 0) continue;
+    const dateKey = normalizeSheetDateKey(row.date);
+    if (!type || !dateKey || !Number.isFinite(amount) || amount <= 0) continue;
     const fallbackCat: FinanceCategory = type === 'income' ? 'other_income' : 'other_expense';
     const category =
       typeof row.category === 'string' && VALID_FINANCE_CATEGORIES.has(row.category)
@@ -184,7 +210,7 @@ function parseFinanceTransactions(raw: unknown): FinanceTransaction[] {
       type,
       amount,
       category,
-      date: String(row.date).trim(),
+      date: dateKey,
       note: row.note ? String(row.note) : '',
       createdAt: row.createdAt ? String(row.createdAt) : new Date().toISOString(),
     });

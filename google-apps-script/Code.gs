@@ -151,6 +151,22 @@ function updateDashboardSheet(ss) {
   sheet.getRange(6, 3).setFontColor(totalIncome - totalExpense < 0 ? '#991b1b' : '#001f4d');
 }
 
+function formatCellDate(val) {
+  if (!val) return '';
+  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, 'Asia/Bangkok', 'yyyy-MM-dd');
+  }
+  return String(val).trim();
+}
+
+function formatCellTime(val) {
+  if (!val) return '';
+  if (Object.prototype.toString.call(val) === '[object Date]' && !isNaN(val.getTime())) {
+    return Utilities.formatDate(val, 'Asia/Bangkok', 'HH:mm');
+  }
+  return String(val).trim();
+}
+
 function doGet(e) {
   try {
     var token = e && e.parameter ? e.parameter.token : '';
@@ -226,13 +242,13 @@ function doGet(e) {
       var cRows = calSheet.getRange(2, 1, calSheet.getLastRow() - 1, 7).getValues();
       for (var k = 0; k < cRows.length; k++) {
         var cRow = cRows[k];
-        var cDate = String(cRow[1] || '').trim();
+        var cDate = formatCellDate(cRow[1]);
         var cText = String(cRow[4] || '').trim();
         if (!cDate || !cText) continue;
         calendarEntries.push({
           id: String(cRow[0] || ''),
           date: cDate,
-          time: String(cRow[2] || '').trim() || undefined,
+          time: formatCellTime(cRow[2]) || undefined,
           category: String(cRow[3] || 'work').trim(),
           text: cText,
           done: cRow[5] === true || String(cRow[5]).toLowerCase() === 'true' || String(cRow[5]) === 'เสร็จแล้ว',
@@ -248,7 +264,7 @@ function doGet(e) {
       var fRows = finSheet.getRange(2, 1, finSheet.getLastRow() - 1, 7).getValues();
       for (var m = 0; m < fRows.length; m++) {
         var fRow = fRows[m];
-        var fDate = String(fRow[1] || '').trim();
+        var fDate = formatCellDate(fRow[1]);
         var fType = String(fRow[2] || '').trim();
         var fAmount = Number(fRow[4] || 0);
         if (!fDate || (fType !== 'income' && fType !== 'expense') || !(fAmount > 0)) continue;

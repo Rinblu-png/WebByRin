@@ -1,4 +1,4 @@
-import { formatCurrency, formatThaiDate, round2 } from './payroll';
+import { formatCurrency, formatThaiDate, round2, toLocalDateKey } from './payroll';
 import { formatMonthKey, formatThaiMonthYear, shiftMonth } from './thaiHolidays';
 import {
   CATEGORY_MAP,
@@ -20,6 +20,13 @@ export function createInitialFinanceState(): PersistedFinanceState {
   };
 }
 
+function cleanDateKey(raw: string): string {
+  const str = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? str : toLocalDateKey(parsed);
+}
+
 export function loadFinanceState(): PersistedFinanceState {
   if (memoryCache) return memoryCache;
   if (typeof window === 'undefined') return createInitialFinanceState();
@@ -32,16 +39,18 @@ export function loadFinanceState(): PersistedFinanceState {
     }
     const parsed = JSON.parse(raw) as Partial<PersistedFinanceState>;
     const transactions: FinanceTransaction[] = Array.isArray(parsed.transactions)
-      ? parsed.transactions.filter(
-          (item): item is FinanceTransaction =>
-            Boolean(item) &&
-            typeof item.id === 'string' &&
-            (item.type === 'income' || item.type === 'expense') &&
-            typeof item.amount === 'number' &&
-            Number.isFinite(item.amount) &&
-            item.amount > 0 &&
-            typeof item.date === 'string',
-        )
+      ? parsed.transactions
+          .filter(
+            (item): item is FinanceTransaction =>
+              Boolean(item) &&
+              typeof item.id === 'string' &&
+              (item.type === 'income' || item.type === 'expense') &&
+              typeof item.amount === 'number' &&
+              Number.isFinite(item.amount) &&
+              item.amount > 0 &&
+              typeof item.date === 'string',
+          )
+          .map((item) => ({ ...item, date: cleanDateKey(item.date) }))
       : [];
 
     const state: PersistedFinanceState = {
