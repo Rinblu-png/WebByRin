@@ -160,6 +160,7 @@ export function PayrollProvider({ children }: { children: ReactNode }) {
   const setActiveTab = useCallback((tab: AppTab) => {
     setActiveTabState(tab);
     const url = new URL(window.location.href);
+    url.pathname = '/time';
     url.searchParams.set('tab', tab);
     window.history.pushState({}, '', url);
   }, []);

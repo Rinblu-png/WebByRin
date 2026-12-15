@@ -7,7 +7,22 @@ import {
   type PayrollSummary,
   type WorkLog,
 } from '../types/payroll';
-import { recalculateWorkLog } from './payroll';
+import type { CalendarEntry, CalendarEntryCategory, PersistedCalendarState } from '../types/calendar';
+import type {
+  FinanceCategory,
+  FinanceTransaction,
+  MonthlyFinanceSummary,
+  PersistedFinanceState,
+} from '../types/finance';
+import { loadCalendarState, saveCalendarState } from './calendarStorage';
+import { listMonthlyFinanceSummaries, loadFinanceState, saveFinanceState } from './finance';
+import {
+  calculatePayrollSummary,
+  listRelevantCycles,
+  recalculateWorkLog,
+  toLocalDateKey,
+} from './payroll';
+import { loadPersistedState, savePersistedState } from './storage';
 
 export interface SheetsSyncConfig {
   webAppUrl: string;
@@ -17,6 +32,26 @@ export interface SheetsSyncConfig {
 }
 
 const SHEETS_CONFIG_KEY = 'webbyrin:sheets-config:v1';
+
+const VALID_CAL_CATEGORIES: ReadonlySet<string> = new Set([
+  'work',
+  'meeting',
+  'personal',
+  'urgent',
+]);
+
+const VALID_FINANCE_CATEGORIES: ReadonlySet<string> = new Set([
+  'food',
+  'transport',
+  'housing',
+  'shopping',
+  'health',
+  'other_expense',
+  'salary',
+  'freelance',
+  'bonus',
+  'other_income',
+]);
 
 export function loadSheetsConfig(): SheetsSyncConfig {
   const envUrl = (import.meta.env.VITE_SHEETS_WEBAPP_URL as string | undefined)?.trim() ?? '';
@@ -33,7 +68,10 @@ export function loadSheetsConfig(): SheetsSyncConfig {
     }
     const parsed = JSON.parse(raw) as Partial<SheetsSyncConfig>;
     return {
-      webAppUrl: typeof parsed.webAppUrl === 'string' && parsed.webAppUrl.trim() ? parsed.webAppUrl.trim() : envUrl,
+      webAppUrl:
+        typeof parsed.webAppUrl === 'string' && parsed.webAppUrl.trim()
+          ? parsed.webAppUrl.trim()
+          : envUrl,
       token: typeof parsed.token === 'string' ? parsed.token : envToken,
       autoSync: parsed.autoSync ?? true,
       lastSyncedAt: parsed.lastSyncedAt ?? null,
@@ -85,7 +123,9 @@ function parseSettingsKv(kv: Record<string, unknown> | undefined): PayrollSettin
     enabled: parseBool(kv['socialSecurity.enabled'], settings.socialSecurity.enabled),
     mode: parseMode(kv['socialSecurity.mode'], settings.socialSecurity.mode),
     value: Math.max(0, parseNum(kv['socialSecurity.value'], settings.socialSecurity.value)),
-    cap: Math.max(0, parseNum(kv['socialSecurity.cap'], settings.socialSecurity.cap ?? 0)) || undefined,
+    cap:
+      Math.max(0, parseNum(kv['socialSecurity.cap'], settings.socialSecurity.cap ?? 0)) ||
+      undefined,
   };
   settings.tax = {
     enabled: parseBool(kv['tax.enabled'], settings.tax.enabled),
@@ -95,13 +135,120 @@ function parseSettingsKv(kv: Record<string, unknown> | undefined): PayrollSettin
   return settings;
 }
 
-export async function pullFromGoogleSheets(config: SheetsSyncConfig): Promise<{
+function parseCalendarEntries(raw: unknown): CalendarEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const entries: CalendarEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Partial<CalendarEntry>;
+    if (!row.date || !row.text) continue;
+    const cat =
+      typeof row.category === 'string' && VALID_CAL_CATEGORIES.has(row.category)
+        ? (row.category as CalendarEntryCategory)
+        : 'work';
+    entries.push({
+      id:
+        row.id && String(row.id).trim()
+          ? String(row.id).trim()
+          : `cal-gs-${Date.now()}-${entries.length}`,
+      date: String(row.date).trim(),
+      time: row.time ? String(row.time).trim() : undefined,
+      category: cat,
+      text: String(row.text).trim(),
+      done: Boolean(row.done),
+      createdAt: row.createdAt ? String(row.createdAt) : new Date().toISOString(),
+    });
+  }
+  return entries;
+}
+
+function parseFinanceTransactions(raw: unknown): FinanceTransaction[] {
+  if (!Array.isArray(raw)) return [];
+  const list: FinanceTransaction[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as Partial<FinanceTransaction>;
+    const type = row.type === 'income' || row.type === 'expense' ? row.type : null;
+    const amount = Number(row.amount);
+    if (!type || !row.date || !Number.isFinite(amount) || amount <= 0) continue;
+    const fallbackCat: FinanceCategory = type === 'income' ? 'other_income' : 'other_expense';
+    const category =
+      typeof row.category === 'string' && VALID_FINANCE_CATEGORIES.has(row.category)
+        ? (row.category as FinanceCategory)
+        : fallbackCat;
+    list.push({
+      id:
+        row.id && String(row.id).trim()
+          ? String(row.id).trim()
+          : `tx-gs-${Date.now()}-${list.length}`,
+      type,
+      amount,
+      category,
+      date: String(row.date).trim(),
+      note: row.note ? String(row.note) : '',
+      createdAt: row.createdAt ? String(row.createdAt) : new Date().toISOString(),
+    });
+  }
+  return list;
+}
+
+async function postToSheetsEndpoint(
+  config: SheetsSyncConfig,
+  body: Record<string, unknown>,
+): Promise<{ syncedAt: string }> {
+  const baseUrl = config.webAppUrl.trim();
+  if (!baseUrl) {
+    throw new Error('กรุณากรอก URL ของ Google Apps Script ก่อนบันทึกข้อมูล');
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(baseUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify({
+        token: config.token.trim(),
+        ...body,
+      }),
+    });
+  } catch {
+    throw new Error(
+      'ส่งข้อมูลขึ้น Google Sheets ไม่ได้ (Failed to fetch) — กรุณาตรวจว่า URL ลงท้ายด้วย /exec และตั้งสิทธิ์ Deploy เป็น "ทุกคน (Anyone)"',
+    );
+  }
+
+  if (!response.ok) {
+    throw new Error(`บันทึกขึ้น Google Sheets ไม่สำเร็จ (HTTP ${response.status})`);
+  }
+
+  const data = (await response.json()) as { ok?: boolean; error?: string; syncedAt?: string };
+  if (!data.ok) {
+    throw new Error(data.error || 'Google Sheets ปฏิเสธการบันทึก');
+  }
+
+  return { syncedAt: data.syncedAt ?? new Date().toISOString() };
+}
+
+export interface FullSheetsPullResult {
   hasData: boolean;
+  hasCalendarData: boolean;
+  hasFinanceData: boolean;
   settings: PayrollSettings;
   activeShift: ActiveShift | null;
   logs: WorkLog[];
+  calendarEntries: CalendarEntry[];
+  calendarShowFestivals: boolean;
+  financeTransactions: FinanceTransaction[];
   syncedAt: string;
-}> {
+}
+
+export async function pullFromGoogleSheets(
+  config: SheetsSyncConfig,
+): Promise<FullSheetsPullResult> {
   const baseUrl = config.webAppUrl.trim();
   if (!baseUrl) {
     throw new Error('กรุณากรอก URL ของ Google Apps Script ก่อนดึงข้อมูล');
@@ -132,9 +279,13 @@ export async function pullFromGoogleSheets(config: SheetsSyncConfig): Promise<{
     ok?: boolean;
     error?: string;
     hasData?: boolean;
+    hasCalendarData?: boolean;
+    hasFinanceData?: boolean;
     settingsKv?: Record<string, unknown>;
     activeShift?: ActiveShift | null;
     logs?: Array<Partial<WorkLog>>;
+    calendarEntries?: unknown;
+    financeTransactions?: unknown;
     syncedAt?: string;
   };
 
@@ -157,7 +308,10 @@ export async function pullFromGoogleSheets(config: SheetsSyncConfig): Promise<{
 
     logs.push(
       recalculateWorkLog({
-        id: row.id && String(row.id).trim() ? String(row.id).trim() : `gs-${Date.now()}-${logs.length}`,
+        id:
+          row.id && String(row.id).trim()
+            ? String(row.id).trim()
+            : `gs-${Date.now()}-${logs.length}`,
         clockIn: String(row.clockIn),
         clockOut: String(row.clockOut),
         breaks,
@@ -167,11 +321,20 @@ export async function pullFromGoogleSheets(config: SheetsSyncConfig): Promise<{
     );
   }
 
+  const calendarEntries = parseCalendarEntries(data.calendarEntries);
+  const financeTransactions = parseFinanceTransactions(data.financeTransactions);
+  const calendarShowFestivals = parseBool(data.settingsKv?.['calendar.showFestivals'], true);
+
   return {
     hasData: Boolean(data.hasData),
+    hasCalendarData: Boolean(data.hasCalendarData ?? calendarEntries.length > 0),
+    hasFinanceData: Boolean(data.hasFinanceData ?? financeTransactions.length > 0),
     settings,
     activeShift: data.activeShift ?? null,
     logs,
+    calendarEntries,
+    calendarShowFestivals,
+    financeTransactions,
     syncedAt: data.syncedAt ?? new Date().toISOString(),
   };
 }
@@ -185,56 +348,137 @@ export async function pushToGoogleSheets(
     summaries: ReadonlyArray<PayrollSummary>;
   },
 ): Promise<{ syncedAt: string }> {
-  const baseUrl = config.webAppUrl.trim();
-  if (!baseUrl) {
-    throw new Error('กรุณากรอก URL ของ Google Apps Script ก่อนบันทึกข้อมูล');
-  }
+  return postToSheetsEndpoint(config, {
+    settings: payload.settings,
+    activeShift: payload.activeShift,
+    logs: payload.logs,
+    summaries: payload.summaries.map((s) => ({
+      cycleKey: s.cycle.key,
+      cycleLabel: s.cycle.label,
+      startDate: s.cycle.startDate,
+      endDate: s.cycle.endDate,
+      workDays: s.workDays,
+      shiftCount: s.shiftCount,
+      totalHours: s.totalHours,
+      grossPay: s.grossPay,
+      socialSecurity: s.socialSecurityDeduction,
+      tax: s.taxDeduction,
+      totalDeductions: s.totalDeductions,
+      netPay: s.netPay,
+    })),
+  });
+}
 
-  // Use text/plain + credentials:'omit' to avoid CORS preflight and multi-account Google redirects
-  let response: Response;
-  try {
-    response = await fetch(baseUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      credentials: 'omit',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8',
-      },
-      body: JSON.stringify({
-        token: config.token.trim(),
-        settings: payload.settings,
-        activeShift: payload.activeShift,
-        logs: payload.logs,
-        summaries: payload.summaries.map((s) => ({
-          cycleKey: s.cycle.key,
-          cycleLabel: s.cycle.label,
-          startDate: s.cycle.startDate,
-          endDate: s.cycle.endDate,
-          workDays: s.workDays,
-          shiftCount: s.shiftCount,
-          totalHours: s.totalHours,
-          grossPay: s.grossPay,
-          socialSecurity: s.socialSecurityDeduction,
-          tax: s.taxDeduction,
-          totalDeductions: s.totalDeductions,
-          netPay: s.netPay,
-        })),
-      }),
+export async function pushCalendarToGoogleSheets(
+  config: SheetsSyncConfig,
+  calendarState: PersistedCalendarState,
+): Promise<{ syncedAt: string }> {
+  return postToSheetsEndpoint(config, {
+    calendarEntries: calendarState.entries,
+    calendarShowFestivals: calendarState.showFestivals,
+  });
+}
+
+export async function pushFinanceToGoogleSheets(
+  config: SheetsSyncConfig,
+  financeState: PersistedFinanceState,
+  monthlySummaries: ReadonlyArray<MonthlyFinanceSummary>,
+): Promise<{ syncedAt: string }> {
+  return postToSheetsEndpoint(config, {
+    financeTransactions: financeState.transactions,
+    financeMonthlySummaries: monthlySummaries.map((m) => ({
+      monthKey: m.monthKey,
+      totalIncome: m.totalIncome,
+      totalExpense: m.totalExpense,
+      netBalance: m.netBalance,
+      savingsRate: m.savingsRate,
+      transactionCount: m.transactionCount,
+    })),
+  });
+}
+
+export async function pushAllAppsToGoogleSheets(
+  config: SheetsSyncConfig,
+): Promise<{ syncedAt: string }> {
+  const timeState = loadPersistedState();
+  const calendarState = loadCalendarState();
+  const financeState = loadFinanceState();
+
+  const todayKey = toLocalDateKey(new Date());
+  const cycles = listRelevantCycles(timeState.logs, timeState.settings.cycleStartDay, todayKey);
+  const payrollSummaries = cycles.map((c) =>
+    calculatePayrollSummary(timeState.logs, c, timeState.settings),
+  );
+  const financeMonthlySummaries = listMonthlyFinanceSummaries(
+    financeState.transactions,
+    todayKey.slice(0, 7),
+  );
+
+  const res = await postToSheetsEndpoint(config, {
+    settings: timeState.settings,
+    activeShift: timeState.activeShift,
+    logs: timeState.logs,
+    summaries: payrollSummaries.map((s) => ({
+      cycleKey: s.cycle.key,
+      cycleLabel: s.cycle.label,
+      startDate: s.cycle.startDate,
+      endDate: s.cycle.endDate,
+      workDays: s.workDays,
+      shiftCount: s.shiftCount,
+      totalHours: s.totalHours,
+      grossPay: s.grossPay,
+      socialSecurity: s.socialSecurityDeduction,
+      tax: s.taxDeduction,
+      totalDeductions: s.totalDeductions,
+      netPay: s.netPay,
+    })),
+    calendarEntries: calendarState.entries,
+    calendarShowFestivals: calendarState.showFestivals,
+    financeTransactions: financeState.transactions,
+    financeMonthlySummaries: financeMonthlySummaries.map((m) => ({
+      monthKey: m.monthKey,
+      totalIncome: m.totalIncome,
+      totalExpense: m.totalExpense,
+      netBalance: m.netBalance,
+      savingsRate: m.savingsRate,
+      transactionCount: m.transactionCount,
+    })),
+  });
+
+  saveSheetsConfig({ ...config, lastSyncedAt: res.syncedAt });
+  return res;
+}
+
+export async function pullAllAppsFromGoogleSheets(
+  config: SheetsSyncConfig,
+): Promise<FullSheetsPullResult> {
+  const res = await pullFromGoogleSheets(config);
+
+  if (res.hasData) {
+    const prevTime = loadPersistedState();
+    savePersistedState({
+      ...prevTime,
+      settings: res.settings,
+      activeShift: res.activeShift,
+      logs: res.logs,
     });
-  } catch {
-    throw new Error(
-      'ส่งข้อมูลขึ้น Google Sheets ไม่ได้ (Failed to fetch) — กรุณาตรวจว่า URL ลงท้ายด้วย /exec และตั้งสิทธิ์ Deploy เป็น "ทุกคน (Anyone)"',
-    );
   }
 
-  if (!response.ok) {
-    throw new Error(`บันทึกขึ้น Google Sheets ไม่สำเร็จ (HTTP ${response.status})`);
+  if (res.hasCalendarData) {
+    saveCalendarState({
+      version: 1,
+      entries: res.calendarEntries,
+      showFestivals: res.calendarShowFestivals,
+    });
   }
 
-  const data = (await response.json()) as { ok?: boolean; error?: string; syncedAt?: string };
-  if (!data.ok) {
-    throw new Error(data.error || 'Google Sheets ปฏิเสธการบันทึก');
+  if (res.hasFinanceData) {
+    saveFinanceState({
+      version: 1,
+      transactions: res.financeTransactions,
+    });
   }
 
-  return { syncedAt: data.syncedAt ?? new Date().toISOString() };
+  saveSheetsConfig({ ...config, lastSyncedAt: res.syncedAt });
+  return res;
 }

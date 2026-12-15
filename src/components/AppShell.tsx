@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import {
+  ArrowLeft,
   CalendarDays,
   Clock,
   Cloud,
@@ -11,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePayroll } from '../context/PayrollContext';
+import { AppLink } from '../context/RouterContext';
 import type { AppTab } from '../types/payroll';
 import { formatThaiTime } from '../lib/payroll';
 
@@ -53,7 +55,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="เมนูหลัก"
         className="hidden lg:flex lg:sticky lg:top-0 lg:h-dvh lg:w-68 lg:shrink-0 lg:flex-col bg-[#001f4d] text-[#e0f0ff] border-r border-[#003d80]"
       >
-        <div className="px-6 py-6 border-b border-[#002d66]">
+        <div className="px-6 py-5 border-b border-[#002d66]">
+          <AppLink
+            href="/"
+            className="mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 -ml-2 text-xs font-medium text-[#80bfff] hover:bg-[#002d66] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>กลับหน้าหลัก</span>
+          </AppLink>
+
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0066cc] text-white shadow-sm">
               <Clock className="h-5 w-5" aria-hidden="true" />
@@ -88,7 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             return (
               <a
                 key={item.id}
-                href={`?tab=${item.id}`}
+                href={`/time?tab=${item.id}`}
                 onClick={(e) => handleNavClick(e, item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff] ${
@@ -163,7 +173,14 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Mobile Top Header */}
       <header className="lg:hidden sticky top-0 z-30 flex items-center justify-between bg-[#001f4d] px-4 py-3 text-white border-b border-[#003d80]">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <AppLink
+            href="/"
+            aria-label="กลับหน้าหลัก WebByRin"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#b3d7ff] hover:bg-[#002d66] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff]"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </AppLink>
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0066cc]">
             <Clock className="h-4 w-4" aria-hidden="true" />
           </div>
@@ -215,7 +232,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             return (
               <a
                 key={item.id}
-                href={`?tab=${item.id}`}
+                href={`/time?tab=${item.id}`}
                 onClick={(e) => handleNavClick(e, item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex min-h-[56px] flex-col items-center justify-center gap-1 px-2 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#4da6ff] ${
