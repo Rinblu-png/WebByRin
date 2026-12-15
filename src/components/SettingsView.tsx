@@ -2,10 +2,15 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import {
   Banknote,
   CalendarClock,
+  Cloud,
+  CloudDownload,
+  CloudUpload,
   Database,
   Download,
   FileSpreadsheet,
+  KeyRound,
   Landmark,
+  Link2,
   RotateCcw,
   Save,
   ShieldCheck,
@@ -21,6 +26,9 @@ import { formatThaiTime, getCycleForDate } from '../lib/payroll';
 export function SettingsView() {
   const { state, actions, meta } = usePayroll();
   const [draft, setDraft] = useState<PayrollSettings>(() => structuredClone(state.settings));
+  const [sheetsUrl, setSheetsUrl] = useState(() => state.sheetsConfig.webAppUrl);
+  const [sheetsToken, setSheetsToken] = useState(() => state.sheetsConfig.token);
+  const [sheetsAutoSync, setSheetsAutoSync] = useState(() => state.sheetsConfig.autoSync);
   const [confirmReset, setConfirmReset] = useState(false);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -28,6 +36,12 @@ export function SettingsView() {
   useEffect(() => {
     setDraft(structuredClone(state.settings));
   }, [state.settings]);
+
+  useEffect(() => {
+    setSheetsUrl(state.sheetsConfig.webAppUrl);
+    setSheetsToken(state.sheetsConfig.token);
+    setSheetsAutoSync(state.sheetsConfig.autoSync);
+  }, [state.sheetsConfig.webAppUrl, state.sheetsConfig.token, state.sheetsConfig.autoSync]);
 
   const previewCycle = getCycleForDate(meta.todayDateKey, draft.cycleStartDay);
 
@@ -82,10 +96,10 @@ export function SettingsView() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#001f4d] heading-balance">
-          ตั้งค่า &amp; ฐานข้อมูล Excel
+          ตั้งค่า &amp; ฐานข้อมูล
         </h1>
         <p className="mt-1 text-sm text-[#00509e]">
-          กำหนดรอบตัดเงินเดือน ค่าจ้างรายชั่วโมง ภาษี ประกันสังคม และจัดการไฟล์ฐานข้อมูล .xlsx
+          กำหนดรอบตัดเงินเดือน ค่าจ้างรายชั่วโมง ภาษี ประกันสังคม และเชื่อมต่อ Google Sheets หรือสำรองไฟล์ Excel .xlsx
         </p>
       </div>
 
@@ -344,8 +358,151 @@ export function SettingsView() {
           </div>
         </form>
 
-        {/* Excel Database Management Panel */}
+        {/* Google Sheets & Excel Database Panels */}
         <div className="lg:col-span-5 space-y-5">
+          <section
+            aria-label="เชื่อมต่อฐานข้อมูล Google Sheets"
+            className="rounded-2xl bg-white border-2 border-[#0066cc] p-6 shadow-xs space-y-4"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#001f4d] text-white">
+                <Cloud className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-[#001f4d]">ฐานข้อมูล Google Sheets</h2>
+                <p className="text-xs text-[#00509e]">
+                  ซิงก์อัตโนมัติระหว่างมือถือและคอมผ่าน Apps Script
+                </p>
+              </div>
+            </div>
+
+            {state.syncError ? (
+              <div
+                role="alert"
+                className="rounded-xl bg-[#e0f0ff] border border-[#0066cc] px-3.5 py-2.5 text-xs font-medium text-[#001f4d]"
+              >
+                {state.syncError}
+              </div>
+            ) : null}
+
+            <div className="space-y-3">
+              <div>
+                <label
+                  htmlFor="sheets-webapp-url"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#002d66] mb-1"
+                >
+                  <Link2 className="h-3.5 w-3.5 text-[#0066cc]" aria-hidden="true" />
+                  <span>Apps Script Web App URL</span>
+                </label>
+                <input
+                  id="sheets-webapp-url"
+                  name="sheetsUrl"
+                  type="url"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={sheetsUrl}
+                  onChange={(e) => setSheetsUrl(e.target.value)}
+                  placeholder="https://script.google.com/macros/s/…/exec"
+                  className="w-full rounded-xl border border-[#80bfff] bg-white px-3 py-2 text-xs text-[#001f4d] placeholder-[#00509e]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066cc]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="sheets-token"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[#002d66] mb-1"
+                >
+                  <KeyRound className="h-3.5 w-3.5 text-[#0066cc]" aria-hidden="true" />
+                  <span>Secret Token (ถ้าตั้งไว้ใน Apps Script)</span>
+                </label>
+                <input
+                  id="sheets-token"
+                  name="sheetsToken"
+                  type="password"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={sheetsToken}
+                  onChange={(e) => setSheetsToken(e.target.value)}
+                  placeholder="เว้นว่างได้หากไม่ได้ตั้งรหัส…"
+                  className="w-full rounded-xl border border-[#80bfff] bg-white px-3 py-2 text-xs text-[#001f4d] placeholder-[#00509e]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066cc]"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={sheetsAutoSync}
+                  onChange={(e) => setSheetsAutoSync(e.target.checked)}
+                  className="h-4 w-4 rounded border-[#4da6ff] accent-[#0066cc] focus-visible:ring-2 focus-visible:ring-[#0066cc]"
+                />
+                <span className="text-xs font-medium text-[#002d66]">
+                  ซิงก์ขึ้น Google Sheets อัตโนมัติทุกครั้งที่กดลงเวลาหรือแก้ไข
+                </span>
+              </label>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  actions.updateSheetsConfig({
+                    webAppUrl: sheetsUrl,
+                    token: sheetsToken,
+                    autoSync: sheetsAutoSync,
+                  })
+                }
+                className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#0066cc] hover:bg-[#00509e] px-4 py-2 text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff] cursor-pointer"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                <span>บันทึกการเชื่อมต่อ Google Sheets</span>
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={state.syncStatus === 'syncing' || !sheetsUrl.trim()}
+                  onClick={() =>
+                    void actions.syncPushToSheets({
+                      webAppUrl: sheetsUrl,
+                      token: sheetsToken,
+                      autoSync: sheetsAutoSync,
+                      lastSyncedAt: state.sheetsConfig.lastSyncedAt,
+                    })
+                  }
+                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#001f4d] hover:bg-[#003d80] disabled:opacity-50 px-3 py-2 text-xs font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4da6ff] cursor-pointer"
+                >
+                  <CloudUpload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>ส่งขึ้น Sheets</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={state.syncStatus === 'syncing' || !sheetsUrl.trim()}
+                  onClick={() =>
+                    void actions.syncPullFromSheets({
+                      webAppUrl: sheetsUrl,
+                      token: sheetsToken,
+                      autoSync: sheetsAutoSync,
+                      lastSyncedAt: state.sheetsConfig.lastSyncedAt,
+                    })
+                  }
+                  className="min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#e0f0ff] hover:bg-[#b3d7ff] border border-[#80bfff] disabled:opacity-50 px-3 py-2 text-xs font-semibold text-[#001f4d] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066cc] cursor-pointer"
+                >
+                  <CloudDownload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>ดึงจาก Sheets</span>
+                </button>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-[#00509e] tabular-nums">
+              สถานะ:{' '}
+              {state.syncStatus === 'syncing'
+                ? 'กำลังซิงก์ข้อมูล…'
+                : state.sheetsConfig.lastSyncedAt
+                  ? `ซิงก์ล่าสุดเวลา ${formatThaiTime(state.sheetsConfig.lastSyncedAt)}`
+                  : 'ยังไม่ได้ซิงก์'}
+            </p>
+          </section>
+
           <section
             aria-label="จัดการฐานข้อมูล Excel"
             className="rounded-2xl bg-white border border-[#b3d7ff] p-6 shadow-xs space-y-4"

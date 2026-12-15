@@ -82,7 +82,7 @@ export interface PersistedAppState {
 
 export const DEFAULT_SETTINGS: PayrollSettings = {
   hourlyRate: 47,
-  cycleStartDay: 26,
+  cycleStartDay: 21,
   socialSecurity: {
     enabled: true,
     mode: 'percent',

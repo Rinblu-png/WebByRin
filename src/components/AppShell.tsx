@@ -2,7 +2,10 @@ import type { MouseEvent, ReactNode } from 'react';
 import {
   CalendarDays,
   Clock,
+  Cloud,
+  CloudOff,
   FileSpreadsheet,
+  RefreshCw,
   SlidersHorizontal,
   Wallet,
   X,
@@ -22,7 +25,7 @@ const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { id: 'clock', label: 'ลงเวลาทำงาน', shortLabel: 'ลงเวลา', icon: Clock },
   { id: 'history', label: 'ประวัติการทำงาน', shortLabel: 'ประวัติ', icon: CalendarDays },
   { id: 'payroll', label: 'สรุปรอบเงินเดือน', shortLabel: 'เงินเดือน', icon: Wallet },
-  { id: 'settings', label: 'ตั้งค่า & Excel', shortLabel: 'ตั้งค่า', icon: SlidersHorizontal },
+  { id: 'settings', label: 'ตั้งค่า & ฐานข้อมูล', shortLabel: 'ตั้งค่า', icon: SlidersHorizontal },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -101,25 +104,59 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-[#002d66] bg-[#002d66]/60">
-          <div className="mb-3 flex items-center justify-between text-xs text-[#b3d7ff]">
-            <span>ฐานข้อมูล Excel</span>
+        <div className="p-4 border-t border-[#002d66] bg-[#002d66]/60 space-y-2.5">
+          <div className="flex items-center justify-between text-xs text-[#b3d7ff]">
+            <span className="inline-flex items-center gap-1.5">
+              {state.sheetsConfig.webAppUrl ? (
+                <Cloud className="h-3.5 w-3.5 text-[#4da6ff]" aria-hidden="true" />
+              ) : (
+                <CloudOff className="h-3.5 w-3.5 text-[#80bfff]" aria-hidden="true" />
+              )}
+              <span>{state.sheetsConfig.webAppUrl ? 'Google Sheets' : 'ฐานข้อมูลในเครื่อง'}</span>
+            </span>
             <span className="tabular-nums font-medium text-[#80bfff]">
               {state.logs.length} รายการ
             </span>
           </div>
+
+          {state.sheetsConfig.webAppUrl ? (
+            <button
+              type="button"
+              disabled={state.syncStatus === 'syncing'}
+              onClick={() => void actions.syncPushToSheets()}
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#0066cc] hover:bg-[#1a8cff] disabled:opacity-60 px-4 py-2 text-xs font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#80bfff] cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 shrink-0 ${state.syncStatus === 'syncing' ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>
+                {state.syncStatus === 'syncing'
+                  ? 'กำลังซิงก์ Google Sheets…'
+                  : 'ซิงก์ Google Sheets ตอนนี้'}
+              </span>
+            </button>
+          ) : null}
+
           <button
             type="button"
-            onClick={actions.exportExcel}
-            className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#00509e] hover:bg-[#0066cc] active:bg-[#003d80] px-4 py-2.5 text-sm font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#80bfff] cursor-pointer"
+            onClick={() => void actions.exportExcel()}
+            className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#00509e] hover:bg-[#0066cc] active:bg-[#003d80] px-4 py-2 text-xs font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#80bfff] cursor-pointer"
           >
             <FileSpreadsheet className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>บันทึกไฟล์ Excel (.xlsx)</span>
+            <span>สำรองไฟล์ Excel (.xlsx)</span>
           </button>
-          <p className="mt-2 text-center text-[11px] text-[#80bfff]">
-            {state.lastExportedAt
-              ? `ส่งออกล่าสุด ${formatThaiTime(state.lastExportedAt)}`
-              : 'บันทึกอัตโนมัติในเบราว์เซอร์แล้ว'}
+
+          <p className="text-center text-[11px] text-[#80bfff]">
+            {state.sheetsConfig.webAppUrl
+              ? state.syncStatus === 'error'
+                ? 'ซิงก์ไม่สำเร็จ — ตรวจสอบหน้าตั้งค่า'
+                : state.sheetsConfig.lastSyncedAt
+                  ? `ซิงก์ล่าสุด ${formatThaiTime(state.sheetsConfig.lastSyncedAt)}`
+                  : 'พร้อมซิงก์กับ Google Sheets'
+              : state.lastExportedAt
+                ? `ส่งออกล่าสุด ${formatThaiTime(state.lastExportedAt)}`
+                : 'บันทึกอัตโนมัติในเบราว์เซอร์แล้ว'}
           </p>
         </div>
       </aside>
