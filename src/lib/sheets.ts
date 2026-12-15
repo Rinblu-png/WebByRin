@@ -112,7 +112,18 @@ export async function pullFromGoogleSheets(config: SheetsSyncConfig): Promise<{
     url.searchParams.set('token', config.token.trim());
   }
 
-  const response = await fetch(url.toString(), { method: 'GET' });
+  let response: Response;
+  try {
+    response = await fetch(url.toString(), {
+      method: 'GET',
+      redirect: 'follow',
+      credentials: 'omit',
+    });
+  } catch {
+    throw new Error(
+      'เชื่อมต่อ Google Sheets ไม่ได้ (Failed to fetch) — กรุณาตรวจว่า URL ลงท้ายด้วย /exec และตั้งสิทธิ์ Deploy เป็น "ทุกคน (Anyone)"',
+    );
+  }
   if (!response.ok) {
     throw new Error(`เชื่อมต่อ Google Sheets ไม่สำเร็จ (HTTP ${response.status})`);
   }
@@ -179,33 +190,42 @@ export async function pushToGoogleSheets(
     throw new Error('กรุณากรอก URL ของ Google Apps Script ก่อนบันทึกข้อมูล');
   }
 
-  // Use text/plain to avoid CORS preflight (OPTIONS) which Apps Script does not handle
-  const response = await fetch(baseUrl, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
-    body: JSON.stringify({
-      token: config.token.trim(),
-      settings: payload.settings,
-      activeShift: payload.activeShift,
-      logs: payload.logs,
-      summaries: payload.summaries.map((s) => ({
-        cycleKey: s.cycle.key,
-        cycleLabel: s.cycle.label,
-        startDate: s.cycle.startDate,
-        endDate: s.cycle.endDate,
-        workDays: s.workDays,
-        shiftCount: s.shiftCount,
-        totalHours: s.totalHours,
-        grossPay: s.grossPay,
-        socialSecurity: s.socialSecurityDeduction,
-        tax: s.taxDeduction,
-        totalDeductions: s.totalDeductions,
-        netPay: s.netPay,
-      })),
-    }),
-  });
+  // Use text/plain + credentials:'omit' to avoid CORS preflight and multi-account Google redirects
+  let response: Response;
+  try {
+    response = await fetch(baseUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      credentials: 'omit',
+      headers: {
+        'Content-Type': 'text/plain;charset=utf-8',
+      },
+      body: JSON.stringify({
+        token: config.token.trim(),
+        settings: payload.settings,
+        activeShift: payload.activeShift,
+        logs: payload.logs,
+        summaries: payload.summaries.map((s) => ({
+          cycleKey: s.cycle.key,
+          cycleLabel: s.cycle.label,
+          startDate: s.cycle.startDate,
+          endDate: s.cycle.endDate,
+          workDays: s.workDays,
+          shiftCount: s.shiftCount,
+          totalHours: s.totalHours,
+          grossPay: s.grossPay,
+          socialSecurity: s.socialSecurityDeduction,
+          tax: s.taxDeduction,
+          totalDeductions: s.totalDeductions,
+          netPay: s.netPay,
+        })),
+      }),
+    });
+  } catch {
+    throw new Error(
+      'ส่งข้อมูลขึ้น Google Sheets ไม่ได้ (Failed to fetch) — กรุณาตรวจว่า URL ลงท้ายด้วย /exec และตั้งสิทธิ์ Deploy เป็น "ทุกคน (Anyone)"',
+    );
+  }
 
   if (!response.ok) {
     throw new Error(`บันทึกขึ้น Google Sheets ไม่สำเร็จ (HTTP ${response.status})`);
